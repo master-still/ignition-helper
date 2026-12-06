@@ -1,0 +1,9 @@
+# Private signing key: never commit
+module/signing/
+# Build output
+module/build-local/
+module/build/
+module/designer/build/
+.gradle/
+*.modl
+.jython_cache/

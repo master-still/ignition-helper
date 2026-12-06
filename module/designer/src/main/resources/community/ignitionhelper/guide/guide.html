@@ -1,0 +1,139 @@
+<html>
+<head>
+<style>
+  body { margin: 4px; }
+  h1 { font-size: 160%; margin-top: 4px; margin-bottom: 4px; }
+  h2 { font-size: 130%; margin-top: 14px; margin-bottom: 4px; }
+  p { margin-top: 4px; margin-bottom: 6px; }
+  ul { margin-top: 2px; margin-bottom: 6px; margin-left: 22px; }
+  li { margin-bottom: 3px; }
+  code { font-family: Monospaced; font-size: 100%; }
+  p.shot { margin-top: 8px; margin-bottom: 10px; }
+  p.note { font-style: italic; }
+  table.keys { border: 1px solid gray; }
+  table.keys th { border-bottom: 1px solid gray; }
+</style>
+</head>
+<body>
+<h1><a name="top"></a>Master Ignition Helper</h1>
+<p>Keyboard shortcuts and snippets for the Designer's script editors, with the keys you already
+know from popular web browsers and code editors. Each key below is the one <b>you</b> have now: change them in
+<a href="action:shortcuts">Tools &gt; Master Ignition Helper &gt; Keyboard Shortcuts</a>.</p>
+<p><b>Contents:</b>
+<a href="#tabs">Tabs</a> &middot;
+<a href="#open">Open by name</a> &middot;
+<a href="#functions">Functions in a script</a> &middot;
+<a href="#definition">Go to and peek definition</a> &middot;
+<a href="#cursors">Several cursors</a> &middot;
+<a href="#lines">Copy and delete lines</a> &middot;
+<a href="#snippets">Snippets</a> &middot;
+<a href="#save">Saving</a> &middot;
+<a href="#keys">Changing the keys</a> &middot;
+<a href="#all">All keys</a> &middot;
+<a href="#tips">Good to know</a></p>
+
+<h2><a name="tabs"></a>Tabs</h2>
+<ul>
+  <li>{{tab.next}}: next tab, {{tab.prev}}: previous tab. It goes round from the last tab to the
+    first, and the cursor goes straight into the code.</li>
+  <li>{{tab.1}} to {{tab.8}}: the 1st to 8th tab. {{tab.last}}: the last tab.</li>
+  <li>{{tab.close}}: close the tab. Your changes stay in the project.</li>
+  <li>{{tab.reopen}}: bring back the tab you closed last, with the cursor where it was. Press it
+    again for the one before.</li>
+</ul>
+<!--gif:tabs.gif-->
+
+<h2><a name="open"></a>Open anything by name</h2>
+<p>Press {{quickOpen}}, type part of a name and press <b>Enter</b>. It lists every script,
+window, view and other resource in the project, scripts first. You don't have to type the whole
+name: <code>trgs</code> finds <code>tag_reports_gs</code>. <b>Up/Down</b> picks, <b>Esc</b> closes.</p>
+<p>Type <b>&gt;</b> first to list the <b>functions of the script you're in</b> instead:
+<code>&gt;save</code> finds every function with "save" in its name, and Enter jumps to it.</p>
+<!--gif:quick-open.gif-->
+
+<h2><a name="functions"></a>Moving around a script</h2>
+<ul>
+  <li>{{fn.next}} / {{fn.prev}}: jump to the next / previous <code>def</code> or <code>class</code>.</li>
+  <li>{{fn.list}}: a list of the script's functions. Type to filter, Enter jumps. (If this key
+    does nothing on your PC, another program has taken it: use {{quickOpen}} then <b>&gt;</b>.)</li>
+</ul>
+<!--gif:functions.gif-->
+
+<h2><a name="definition"></a>Go to definition and peek</h2>
+<p>Put the cursor on a function name, for example <code>reports.daily.build</code>, and:</p>
+<ul>
+  <li>{{def.goto}}: <b>go to</b> it. The other script opens with the cursor on its <code>def</code>.
+    It also works on names brought in with <code>import</code>, and on functions in the same script.</li>
+  <li>{{def.peek}}: <b>peek</b> at it without leaving your script. The code shows in a small window
+    under the line. In there: <b>Enter</b> opens it, {{def.goto}} follows another name,
+    <b>Backspace</b> goes back, <b>Esc</b> closes.</li>
+</ul>
+<!--gif:go-to-definition.gif-->
+<!--gif:peek-definition.gif-->
+
+<h2><a name="cursors"></a>Several cursors: change a name everywhere</h2>
+<ul>
+  <li>{{occ.next}}: the first press selects the word at the cursor. Each next press adds the
+    next place it appears as another cursor.</li>
+  <li>{{occ.all}}: a cursor on <b>every</b> place it appears, in one go.</li>
+  <li>Then just type: the change happens at every cursor. Backspace, Delete, Left/Right and paste
+    work too. Ctrl+Z undoes one key at a time.</li>
+  <li><b>Esc</b>, a click or any other key goes back to one cursor.</li>
+</ul>
+<!--gif:multi-cursor.gif-->
+
+<h2><a name="lines"></a>Copy and delete lines</h2>
+<ul>
+  <li>{{line.copyDown}} / {{line.copyUp}}: copy the line (or every selected line) below / above.</li>
+  <li>{{line.delete}}: delete the line (or every selected line).</li>
+  <li>Each is one step for Ctrl+Z.</li>
+</ul>
+<!--gif:lines.gif-->
+
+<h2><a name="snippets"></a>Snippets: type a word, press Tab</h2>
+<p>Type a snippet's <b>trigger</b> and press <b>Tab</b>: the word turns into the code. For example
+<code>tread</code> then Tab writes a <code>system.tag.readBlocking</code> call with the tag path
+selected, ready to type over.</p>
+<ul>
+  <li><b>Tab</b> goes to the next place to fill in, <b>Shift+Tab</b> back. The places still to come
+    have a thin outline. After the last one the cursor goes to the end, and Tab is a plain Tab again.</li>
+  <li>A place used twice in a snippet changes in both places as you type.</li>
+  <li><b>Esc</b> stops filling in. Ctrl+Z takes the whole snippet out in one step.</li>
+  <li>Tab only does this right after a trigger word. Everywhere else it indents as usual.</li>
+</ul>
+<p>Add your own, change or delete them in
+<a href="action:snippets">Tools &gt; Master Ignition Helper &gt; Snippets</a>. <b>Export</b> saves
+them to a file for your team, <b>Import</b> reads one (also the snippet files of popular code editors). They're kept
+for you, on this PC.</p>
+<p><b>Your snippets:</b></p>
+<!--SNIPPETS-->
+<!--gif:snippets.gif-->
+
+<h2><a name="save"></a>Saving: tabs and spaces</h2>
+<p>Jython stops with an error when a script mixes tabs and spaces at the start of its lines.
+{{save.guard}} checks every open script first. If it finds lines indented with spaces, it lists
+them and asks: <b>Convert to tabs and save</b>, <b>Save as it is</b> or <b>Cancel</b>. Converting
+is one step for Ctrl+Z.</p>
+<!--gif:save-check.gif-->
+
+<h2><a name="keys"></a>Changing the keys</h2>
+<p>Open <a href="action:shortcuts">Tools &gt; Master Ignition Helper &gt; Keyboard Shortcuts</a>.
+Pick an action, click <b>Add key...</b> (or double-click it) and press the keys you want.
+<b>Remove key</b> and <b>Turn off</b> take keys away, <b>Default keys</b> and <b>All defaults</b>
+put them back. <b>Save</b> works straight away. Your keys are kept for you, on this PC only; other
+people's keys don't change.</p>
+<!--gif:shortcuts.gif-->
+
+<h2><a name="all"></a>All keys</h2>
+<!--KEYS-->
+
+<h2><a name="tips"></a>Good to know</h2>
+<ul>
+  <li>The editing keys only work while the cursor is in a script. Everywhere else the Designer's
+    own keys work as usual.</li>
+  <li>If a key does nothing at all, another program on your PC may have taken it. Pick another
+    key in Keyboard Shortcuts.</li>
+</ul>
+<p><a href="#top">Back to the top</a></p>
+</body>
+</html>
