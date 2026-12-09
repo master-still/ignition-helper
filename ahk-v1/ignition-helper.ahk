@@ -51,6 +51,11 @@ global QO := {armed: false}  ; quick-open state while Ctrl+T is in progress
 global PK := ""              ; go-to-function list state while it is open
 global PickQuery, PickList   ; its GUI controls
 global INDENT_UNIT := 4      ; spaces per tab when converting, unless a script clearly uses 2
+; The bridge's setTextContents carries at most 1024 characters (MAX_STRING_SIZE in the JDK's
+; AccessBridgePackages.h) and silently drops the rest: converting a longer script that way kept
+; only its first 1024 characters, and the save deleted the rest (2026-12-09). So Ctrl+S only
+; converts scripts that fit, before and after; longer ones are listed to fix by hand.
+global BRIDGE_WRITE_MAX := 1023
 JabInit()
 
 mode := A_Args[1]
@@ -65,11 +70,12 @@ if (mode = "indent") {  ; needs no Designer
     s := A_Args[2] ": " r.bad.Length() " line(s) to convert, unit " r.unit
     for _, i in r.bad
         s .= "`n  line " i ": [" ShowWs(r.oldLines[i]) "] -> [" ShowWs(r.newLines[i]) "]" (r.leftover[i] ? "  (spaces left over)" : "")
-    if r.moved.Length()
-        s .= "`n  NOT converted: converting would move " LineList(r.moved) " into another block"
+    why := ConvertProblem(src, r)
+    if (why != "")
+        s .= "`n  NOT converted: " why
     if (A_Args[3] != "") {  ; like Ctrl+S: a script that isn't safe to convert stays as it is
         FileDelete, % A_Args[3]
-        FileAppend, % JoinLines(r.moved.Length() ? r.oldLines : r.newLines), % A_Args[3], UTF-8-RAW
+        FileAppend, % JoinLines(why != "" ? r.oldLines : r.newLines), % "*" A_Args[3], UTF-8-RAW  ; *: keep `n as is
     }
     FileAppend, %s%`n, *
     ExitApp, 0
@@ -722,12 +728,15 @@ SaveGuard() {
             Send, ^s
             return
         }
-        safe := [], unsafe := []
+        safe := [], unsafe := [], other := []
         for _, it in found {
-            if it.r.moved.Length()
+            it.why := ConvertProblem(it.text, it.r, TextLength(op.vm, it.ed))
+            if (it.why = "")
+                safe.Push(it)
+            else if it.r.moved.Length()
                 unsafe.Push(it)
             else
-                safe.Push(it)
+                other.Push(it)
         }
         msg := "Some lines are indented with spaces (Jython here is tabs-only):`n`n", left := 0
         msg .= ScriptList(found, false)
@@ -738,6 +747,11 @@ SaveGuard() {
             msg .= "`n" left " line(s) have spaces that don't make a whole tab; those keep the extra spaces.`n"
         if unsafe.Length()
             msg .= "`nNot converted, because converting would move a line into another block (these scripts mix tabs and spaces, and Jython counts a tab as 8 spaces). Fix by hand:`n" ScriptList(unsafe, true)
+        if other.Length() {
+            msg .= "`nNot converted, fix by hand (or use the Designer module's Ctrl+S):`n"
+            for _, it in other
+                msg .= "  " it.name ": " it.why "`n"
+        }
         ; "save as it is" is the default button: Enter never converts by reflex
         choice := "Cancel"
         if safe.Length() {
@@ -755,11 +769,19 @@ SaveGuard() {
         }
         DllCall("SetForegroundWindow", "Ptr", hwnd)
         WinWaitActive, ahk_id %hwnd%,, 1
+        failed := ""
         if (choice = "Yes")
             for _, it in safe
-                ApplyIndentFix(op, it)
+                if ((err := ApplyIndentFix(op, it)) != "")
+                    failed .= "  " it.name ": " err "`n"
         if op.focused
             DllCall(JAB.requestFocus, "Int", op.vm, "Int64", op.focused, "Int")
+        if (failed != "") {
+            ; never save after a conversion that didn't come out exactly as checked
+            msg := "Couldn't convert, so nothing was saved:`n`n" failed "`nFix the indentation by hand, then save."
+            MsgBox, 0x40010, Ignition Helper: tabs/spaces, %msg%
+            return
+        }
         if (choice != "Cancel") {
             Sleep, 100
             Send, ^s
@@ -808,20 +830,67 @@ CollectIndentIssues(op, hwnd) {
     return found
 }
 
-; Replace the editor's text with the converted one; keep the cursor on the same spot if this is
-; the editor being typed in.
+; Why a script can't be converted here, or "" if it can. charCount: the editor's own length
+; (omit for a file).
+ConvertProblem(text, r, charCount := -1) {
+    if r.moved.Length()
+        return "converting would move " LineList(r.moved) " into another block"
+    if (StrLen(text) > BRIDGE_WRITE_MAX || StrLen(JoinLines(r.newLines)) > BRIDGE_WRITE_MAX)
+        return "too long to rewrite safely from here (" StrLen(text) " characters; the Access Bridge writes at most " BRIDGE_WRITE_MAX ")"
+    if (charCount >= 0 && StrLen(text) != charCount)
+        return "couldn't read the whole script"
+    if !OnlyIndentChanged(r.oldLines, r.newLines)
+        return "the converted lines didn't match the originals"
+    return ""
+}
+
+; The converted lines are the same lines, in the same number and order, and only the tabs and
+; spaces at their start differ.
+OnlyIndentChanged(oldLines, newLines) {
+    if (oldLines.Length() != newLines.Length())
+        return false
+    for i, line in oldLines
+        if !(LTrim(line, " `t") == LTrim(newLines[i], " `t"))
+            return false
+    return true
+}
+
+; Replace the editor's text with the converted one, then read it back: it must be exactly the
+; converted text, else the original goes back. Keeps the cursor on the same spot if this is the
+; editor being typed in. Returns "" when done, else what went wrong.
 ApplyIndentFix(op, it) {
+    newText := JoinLines(it.r.newLines)
+    if !(EditorText(op.vm, it.ed) == it.text)
+        return "the script changed since the check (nothing changed)"
+    if ((why := ConvertProblem(it.text, it.r, TextLength(op.vm, it.ed))) != "")
+        return why " (nothing changed)"
     isFocused := op.focused && DllCall(JAB.isSameObject, "Int", op.vm, "Int64", it.ed, "Int64", op.focused, "Int")
     caret := isFocused ? Caret(op.vm, it.ed) : -1
-    DllCall(JAB.setTextContents, "Int", op.vm, "Int64", it.ed, "WStr", JoinLines(it.r.newLines), "Int")
+    DllCall(JAB.setTextContents, "Int", op.vm, "Int64", it.ed, "WStr", newText, "Int")
+    if !ReadsBack(op, it.ed, newText) {
+        DllCall(JAB.setTextContents, "Int", op.vm, "Int64", it.ed, "WStr", it.text, "Int")
+        return "the script didn't come out as expected; "
+             . (ReadsBack(op, it.ed, it.text) ? "the original text is back" : "the original text couldn't be put back, press Ctrl+Z")
+    }
     if (caret < 0)
-        return
+        return ""
     L := LineOf(it.text, caret)
     col := caret - LineOffset(it.r.oldLines, L)
     RegExMatch(it.r.oldLines[L], "^[ \t]*", oldLead)
     RegExMatch(it.r.newLines[L], "^[ \t]*", newLead)
     col := col <= StrLen(oldLead) ? Min(col, StrLen(newLead)) : col - StrLen(oldLead) + StrLen(newLead)
     DllCall(JAB.setCaretPosition, "Int", op.vm, "Int64", it.ed, "Int", LineOffset(it.r.newLines, L) + col, "Int")
+    return ""
+}
+
+; The editor now holds exactly text (asked a few times: the write may land a moment later).
+ReadsBack(op, ed, text) {
+    Loop, 5 {
+        Sleep, 60
+        if (TextLength(op.vm, ed) = StrLen(text) && EditorText(op.vm, ed) == text)
+            return true
+    }
+    return false
 }
 
 ; Tabs-only check. Only lines that start a logical line count (not continuation lines inside
@@ -971,7 +1040,7 @@ GuardTest(hwnd) {
         s := ""
         for _, it in found
             s .= "`n  " it.name ": " LineList(it.r.bad)
-                . (it.r.moved.Length() ? "  (not converted: would move " LineList(it.r.moved) " into another block)" : "")
+                . ((why := ConvertProblem(it.text, it.r, TextLength(op.vm, it.ed))) != "" ? "  (not converted: " why ")" : "")
         return found.Length() " script(s) with spaces:" s
     } finally {
         ReleaseOp(op)

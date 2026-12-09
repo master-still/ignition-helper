@@ -108,12 +108,24 @@ final class SaveGuard {
         if (focusOwner != null) focusOwner.requestFocusInWindow();
         if ("Cancel".equals(choice)) return;
         if ("Convert to tabs and save".equals(choice)) {
-            try {
-                for (Found f : safe) convert(f.code);
-            } catch (RuntimeException ex) {
-                // don't save a half-converted script; say so instead of failing silently
-                LOG.warn("Indent conversion failed", ex);
-                Toast.show(frame, "Master Ignition Helper: converting failed, nothing saved (Ctrl+Z undoes it): " + ex);
+            List<String> failed = new ArrayList<>();
+            for (Found f : safe) {
+                String problem;
+                try {
+                    problem = convert(f.code);
+                } catch (RuntimeException ex) {
+                    LOG.warn("Indent conversion failed", ex);
+                    problem = "error: " + ex;
+                }
+                if (problem != null) failed.add(f.name + ": " + problem);
+            }
+            if (!failed.isEmpty()) {
+                // never save after a conversion that didn't come out exactly as checked
+                JOptionPane.showMessageDialog(frame, "Couldn't convert, so nothing was saved:\n\n  "
+                        + String.join("\n  ", failed)
+                        + "\n\nFix the indentation by hand, then save.",
+                        "Master Ignition Helper: tabs/spaces", JOptionPane.ERROR_MESSAGE);
+                if (focusOwner != null) focusOwner.requestFocusInWindow();
                 return;
             }
         }
@@ -135,11 +147,18 @@ final class SaveGuard {
     /**
      * Replace only the changed indents, bottom to top, inside one atomic edit: one undo step, and
      * the cursor stays on its spot. Checked again on the current text in case it changed.
+     * Checked before (only the indents differ, line for line) and after (the editor now holds
+     * exactly the converted text); if the result differs, the original text is put back.
+     * Returns null when done (or nothing to do), else what went wrong.
      */
-    static void convert(Code code) {
+    static String convert(Code code) {
         String text = code.text();
         IndentGuard.Result r = IndentGuard.check(text);
-        if (!r.hasIssues() || !r.safe()) return;
+        if (!r.hasIssues() || !r.safe()) return null;
+        if (!IndentGuard.onlyIndentChanged(r.oldLines, r.newLines))
+            return "the converted lines didn't match the originals (nothing changed)";
+        String expected = r.convertedText();
+        String error = null;
         code.beginEdit();
         try {
             // bottom to top, so the offsets of the lines above stay valid
@@ -149,11 +168,31 @@ final class SaveGuard {
                 String newLead = IndentGuard.lead(r.newLines[line]);
                 code.replace(Code.lineStart(text, line), oldLead.length(), newLead);
             }
-        } catch (BadLocationException ex) {
+        } catch (BadLocationException | RuntimeException ex) {
             LOG.warn("Indent conversion failed", ex);
+            error = "error: " + ex;
         } finally {
             code.endEdit();
         }
+        if (error == null && expected.equals(code.text())) return null;
+        if (error == null) error = "the script didn't come out as expected";
+        return error + (restore(code, text) ? "; the original text is back"
+                : "; the original text couldn't be put back, press Ctrl+Z");
+    }
+
+    /** Put text back as the whole content of the editor; true if it then holds exactly that. */
+    private static boolean restore(Code code, String text) {
+        code.beginEdit();
+        try {
+            javax.swing.text.Document doc = code.document();
+            doc.remove(0, doc.getLength());
+            doc.insertString(0, text, null);
+        } catch (BadLocationException | RuntimeException ex) {
+            LOG.warn("Restoring the script failed", ex);
+        } finally {
+            code.endEdit();
+        }
+        return text.equals(code.text());
     }
 
     /** The Designer's own save: the menu item with the Ctrl+S shortcut, else the key itself again. */

@@ -19,7 +19,7 @@ param(
     [string]$IgnitionVersion
 )
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.22'
+$Version = '1.0.23'
 $ModuleId = 'community.master-ignition-helper'
 $ModuleName = 'Master Ignition Helper'
 $FileBase = 'master-ignition-helper'

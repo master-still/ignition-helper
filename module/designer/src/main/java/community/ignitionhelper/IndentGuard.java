@@ -54,6 +54,20 @@ final class IndentGuard {
         }
     }
 
+    /**
+     * The check before writing anything: the converted lines are the same lines, in the same
+     * number and order, and only the tabs and spaces at their start differ.
+     */
+    static boolean onlyIndentChanged(String[] oldLines, String[] newLines) {
+        if (oldLines.length != newLines.length) return false;
+        for (int i = 0; i < oldLines.length; i++) {
+            String a = oldLines[i].substring(lead(oldLines[i]).length());
+            String b = newLines[i].substring(lead(newLines[i]).length());
+            if (!a.equals(b)) return false;
+        }
+        return true;
+    }
+
     private IndentGuard() {
     }
 

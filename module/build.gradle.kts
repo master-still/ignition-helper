@@ -5,7 +5,7 @@ plugins {
 }
 
 allprojects {
-    version = "1.0.22"
+    version = "1.0.23"
     group = "community.ignitionhelper"
 }
 

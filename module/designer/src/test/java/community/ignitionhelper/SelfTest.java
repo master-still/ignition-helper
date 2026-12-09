@@ -120,6 +120,17 @@ public final class SelfTest {
         eq("pyColumn", List.of(0, 8, 8, 12, 16, 9), List.of(IndentGuard.pyColumn(""), IndentGuard.pyColumn("\t"),
                 IndentGuard.pyColumn("    \t"), IndentGuard.pyColumn("\t    "), IndentGuard.pyColumn("\t\t"),
                 IndentGuard.pyColumn("\t ")));
+
+        // The check before writing: same lines, only the indents differ.
+        r = IndentGuard.check("def f():\n    a = 1\n    return a\n");
+        eq("only indents changed: a normal conversion passes", true,
+                IndentGuard.onlyIndentChanged(r.oldLines, r.newLines));
+        eq("only indents changed: a cut-off result fails", false,
+                IndentGuard.onlyIndentChanged(r.oldLines, java.util.Arrays.copyOf(r.newLines, 2)));
+        eq("only indents changed: a changed line fails", false,
+                IndentGuard.onlyIndentChanged(new String[] {"def f():", "    a = 1"}, new String[] {"def f():", "\ta = 2"}));
+        eq("only indents changed: a moved line fails", false,
+                IndentGuard.onlyIndentChanged(new String[] {"a", "b"}, new String[] {"b", "a"}));
     }
 
     private static void functions() {

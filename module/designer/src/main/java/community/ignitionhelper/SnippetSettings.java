@@ -14,8 +14,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The snippets in use: the starters until the user saves their own list, which is then kept per
- * user on this PC in {@code %USERPROFILE%\.ignition\master-ignition-helper\snippets.json} (VS
- * Code's snippet format). Saving the starters unchanged deletes the file.
+ * user on this PC in {@code %USERPROFILE%\.ignition\master-ignition-helper\snippets.json} (the
+ * common JSON snippet format). Saving the starters unchanged deletes the file.
  */
 final class SnippetSettings {
     private static final Logger LOG = LoggerFactory.getLogger("IgnitionHelper");

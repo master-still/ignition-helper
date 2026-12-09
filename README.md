@@ -105,6 +105,12 @@ as they are.
 If converting would move any line into another block (possible when a script mixes tabs and
 spaces), it leaves that script as it is and lists the lines to fix by hand.
 
+After converting, it checks that only the indentation changed. If anything else differs, it puts
+the original text back and doesn't save.
+
+The AutoHotkey versions only convert scripts up to 1023 characters, the most the Java Access
+Bridge can write back. Longer scripts are listed to fix by hand.
+
 ### Quick open (Ctrl+T)
 
 - **Module:** a popup listing every resource in the project by name: scripts first, then everything
